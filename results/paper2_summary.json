@@ -1,0 +1,255 @@
+{
+  "parity_checks": {
+    "Subang_7d_A_LV": {
+      "annual_sav": 14.2,
+      "spp": 4.79,
+      "npv": -7.78
+    },
+    "Subang_7d_A_MV0": {
+      "annual_sav": 8.36,
+      "spp": 8.14,
+      "npv": -46.98
+    },
+    "Subang_7d_A_MV50": {
+      "annual_sav": 13.88,
+      "spp": 4.9,
+      "npv": -9.96
+    },
+    "Subang_7d_A_MV100": {
+      "annual_sav": 19.39,
+      "spp": 3.51,
+      "npv": 27.06
+    },
+    "Subang_7d_B_LV": {
+      "annual_sav": 4.28,
+      "spp": 4.68,
+      "npv": -5.78
+    },
+    "Subang_7d_B_MV50": {
+      "annual_sav": 4.12,
+      "spp": 4.85,
+      "npv": -6.81
+    },
+    "Subang_7d_B_MV100": {
+      "annual_sav": 5.73,
+      "spp": 3.49,
+      "npv": 3.97
+    },
+    "Changi_7d_A_SG": {
+      "annual_sav": 19.44,
+      "spp": 3.5,
+      "npv": 27.38
+    }
+  },
+  "mc_summary": {
+    "Subang_A_LV": {
+      "mean": -7.56,
+      "std": 10.18,
+      "p10": -19.35,
+      "p50": -7.14,
+      "p90": 4.43,
+      "prob_pos": 21.4,
+      "prob_trap": 48.7,
+      "median_spp": 4.79
+    },
+    "Subang_A_MV_Mixed": {
+      "mean": -10.21,
+      "std": 23.6,
+      "p10": -41.03,
+      "p50": -10.52,
+      "p90": 21.15,
+      "prob_pos": 36.0,
+      "prob_trap": 15.6,
+      "median_spp": 4.94
+    },
+    "Subang_A_MV_Peak": {
+      "mean": 12.91,
+      "std": 12.26,
+      "p10": -2.19,
+      "p50": 13.28,
+      "p90": 27.86,
+      "prob_pos": 86.8,
+      "prob_trap": 12.7,
+      "median_spp": 3.94
+    },
+    "Subang_5d_A_MV_Peak": {
+      "mean": 1.01,
+      "std": 11.76,
+      "p10": -13.2,
+      "p50": 1.42,
+      "p90": 15.28,
+      "prob_pos": 55.0,
+      "prob_trap": 35.6,
+      "median_spp": 4.4
+    },
+    "Senai_A_MV_Peak": {
+      "mean": 1.27,
+      "std": 11.67,
+      "p10": -13.05,
+      "p50": 1.66,
+      "p90": 15.26,
+      "prob_pos": 55.9,
+      "prob_trap": 35.5,
+      "median_spp": 4.38
+    },
+    "Changi_A_SG": {
+      "mean": 24.15,
+      "std": 10.28,
+      "p10": 11.76,
+      "p50": 24.57,
+      "p90": 36.3,
+      "prob_pos": 98.3,
+      "prob_trap": 1.7,
+      "median_spp": 3.59
+    },
+    "Subang_B_LV": {
+      "mean": -6.32,
+      "std": 5.16,
+      "p10": -13.08,
+      "p50": -6.14,
+      "p90": 0.07,
+      "prob_pos": 10.2,
+      "prob_trap": 49.2,
+      "median_spp": 4.81
+    },
+    "Subang_B_MV_Peak": {
+      "mean": -0.73,
+      "std": 5.51,
+      "p10": -7.96,
+      "p50": -0.57,
+      "p90": 6.26,
+      "prob_pos": 45.9,
+      "prob_trap": 45.4,
+      "median_spp": 4.02
+    },
+    "Changi_B_SG": {
+      "mean": 5.2,
+      "std": 5.43,
+      "p10": -1.78,
+      "p50": 5.29,
+      "p90": 12.12,
+      "prob_pos": 83.6,
+      "prob_trap": 16.3,
+      "median_spp": 3.42
+    }
+  },
+  "sobol_summary": {
+    "MD_coinc": {
+      "S1": 0.5931,
+      "ST": 0.6009
+    },
+    "Repaint_yr": {
+      "S1": 0.2065,
+      "ST": 0.2254
+    },
+    "CapEx": {
+      "S1": 0.137,
+      "ST": 0.1289
+    },
+    "WACC": {
+      "S1": 0.0127,
+      "ST": 0.0196
+    },
+    "Wash_OM": {
+      "S1": 0.0044,
+      "ST": 0.0051
+    },
+    "AFA": {
+      "S1": 0.0234,
+      "ST": 0.0253
+    },
+    "R_solar": {
+      "S1": 0.0034,
+      "ST": 0.0074
+    }
+  },
+  "tornado_data": [
+    {
+      "label": "MD Coincidence (0% to 100%)",
+      "low": -46.99,
+      "high": 27.05,
+      "span": 74.04
+    },
+    {
+      "label": "Repaint Interval (4 to 10 yr)",
+      "low": -2.0,
+      "high": 55.41,
+      "span": 57.41
+    },
+    {
+      "label": "Turnkey CapEx (RM 82 to 58)",
+      "low": 7.2,
+      "high": 41.22,
+      "span": 34.01
+    },
+    {
+      "label": "WACC (11% to 6%)",
+      "low": 16.25,
+      "high": 35.63,
+      "span": 19.39
+    },
+    {
+      "label": "Annual Wash O&M (RM 1.50 to 0.50)",
+      "low": 23.69,
+      "high": 30.4,
+      "span": 6.71
+    },
+    {
+      "label": "AFA Surcharge (-2 to +6 sen)",
+      "low": 23.28,
+      "high": 38.33,
+      "span": 15.04
+    },
+    {
+      "label": "Weathered $R_{\\mathrm{solar}}$ (0.88 to 0.94)",
+      "low": 19.75,
+      "high": 29.96,
+      "span": 10.21
+    }
+  ],
+  "capex_frontiers_yr4_to_10": {
+    "TNB LV General": [
+      48.04,
+      61.07,
+      62.51,
+      63.9,
+      65.25,
+      66.55,
+      88.58
+    ],
+    "TNB MV 50% MD": [
+      46.85,
+      59.57,
+      60.97,
+      62.33,
+      63.64,
+      64.91,
+      86.39
+    ],
+    "TNB MV 100% MD": [
+      66.93,
+      85.09,
+      87.09,
+      89.03,
+      90.91,
+      92.72,
+      123.41
+    ],
+    "Singapore Comm.": [
+      67.1,
+      85.31,
+      87.32,
+      89.27,
+      91.15,
+      92.96,
+      123.73
+    ]
+  },
+  "min_md_coincidence_pct": {
+    "Subang_7d_CaseA_R092": 63.5,
+    "Subang_5d_CaseA_R092": 79.5,
+    "Senai_7d_CaseA_R092": 79.2,
+    "Subang_7d_CaseB_R092": 81.6,
+    "Subang_5d_CaseB_R092": 95.3
+  }
+}

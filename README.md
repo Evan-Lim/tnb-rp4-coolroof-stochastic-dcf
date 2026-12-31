@@ -1,0 +1,45 @@
+# TNB RP4 Industrial Cool-Roof Stochastic DCF & Sobol Model
+
+Reproducible financial modelling and sensitivity analysis code accompanying the manuscript:
+
+> *Tariff-Driven Lifecycle Valuation of Industrial Cool-Roof Retrofits in Malaysia and Singapore* (submitted to the *International Journal of Management, Finance and Accounting*, MMU Press).
+
+## Overview
+
+This repository provides the deterministic and stochastic discounted cash flow (DCF) engine evaluating commercial and industrial cool-roof retrofits under Peninsular Malaysia's **1 July 2025 TNB Regulatory Period 4 (RP4)** unbundled non-domestic electricity tariffs and Singapore commercial electricity rates:
+
+1. **Three-Comparator Lifecycle DCF Engine** separating Case A (full bare-metal retrofit), Case B (incremental upgrade over aged cool-roof white), and Case C (fresh cool-roof white replacement) over a 10-year planning horizon at 8% WACC with periodic repainting and washing O&M.
+2. **10,000-Iteration Monte Carlo Simulation** (seeded deterministically with `20270218`) quantifying NPV probability distributions and the false-positive simple payback trap across 9 tariff and site regimes.
+3. **Saltelli (2010) Variance-Based Sobol Global Sensitivity Analysis** (36,864 evaluations across 7 uncertain parameters) and deterministic tornado swings.
+4. **Zero-NPV Break-Even Frontiers** computing maximum viable turnkey CapEx ceilings and minimum TNB Medium Voltage Maximum Demand coincidence thresholds.
+
+## Quick Start
+
+```bash
+pip install -r requirements.txt
+python src/run_stochastic_dcf_sobol.py
+```
+
+Running the script deterministically regenerates `results/paper2_summary.json` and all four 300-DPI manuscript figures inside `figures/`.
+
+## Repository Structure
+
+```text
+tnb-rp4-coolroof-stochastic-dcf/
+├── src/
+│   └── run_stochastic_dcf_sobol.py
+├── results/
+│   └── paper2_summary.json
+├── figures/
+│   ├── ijomfa_fig1_payback_npv_trap.png
+│   ├── ijomfa_fig2_monte_carlo.png
+│   ├── ijomfa_fig3_sobol_tornado.png
+│   └── ijomfa_fig4_frontiers.png
+├── requirements.txt
+├── LICENSE
+└── README.md
+```
+
+## License
+
+Released under the MIT License.
