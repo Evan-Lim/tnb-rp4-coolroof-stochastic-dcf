@@ -30,6 +30,8 @@ tnb-rp4-coolroof-stochastic-dcf/
 │   └── run_stochastic_dcf_sobol.py
 ├── results/
 │   └── paper2_summary.json
+├── docs/
+│   └── tds_sku_audit.md
 ├── figures/
 │   ├── ijomfa_fig1_payback_npv_trap.png
 │   ├── ijomfa_fig2_monte_carlo.png
