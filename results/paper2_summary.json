@@ -11,14 +11,14 @@
       "npv": -46.98
     },
     "Subang_7d_A_MV50": {
-      "annual_sav": 13.88,
-      "spp": 4.9,
-      "npv": -9.96
+      "annual_sav": 13.85,
+      "spp": 4.91,
+      "npv": -10.11
     },
     "Subang_7d_A_MV100": {
-      "annual_sav": 19.39,
+      "annual_sav": 19.35,
       "spp": 3.51,
-      "npv": 27.06
+      "npv": 26.77
     },
     "Subang_7d_B_LV": {
       "annual_sav": 4.28,
@@ -53,23 +53,23 @@
       "median_spp": 4.79
     },
     "Subang_A_MV_Mixed": {
-      "mean": -10.21,
-      "std": 23.6,
-      "p10": -41.03,
-      "p50": -10.52,
-      "p90": 21.15,
-      "prob_pos": 36.0,
-      "prob_trap": 15.6,
-      "median_spp": 4.94
+      "mean": -10.27,
+      "std": 23.56,
+      "p10": -41.04,
+      "p50": -10.59,
+      "p90": 21.0,
+      "prob_pos": 35.9,
+      "prob_trap": 15.7,
+      "median_spp": 4.95
     },
     "Subang_A_MV_Peak": {
-      "mean": 12.91,
-      "std": 12.26,
-      "p10": -2.19,
-      "p50": 13.28,
-      "p90": 27.86,
-      "prob_pos": 86.8,
-      "prob_trap": 12.7,
+      "mean": 12.8,
+      "std": 12.24,
+      "p10": -2.26,
+      "p50": 13.16,
+      "p90": 27.71,
+      "prob_pos": 86.6,
+      "prob_trap": 12.9,
       "median_spp": 3.94
     },
     "Subang_5d_A_MV_Peak": {
@@ -135,75 +135,75 @@
   },
   "sobol_summary": {
     "MD_coinc": {
-      "S1": 0.5931,
-      "ST": 0.6009
+      "S1": 0.6021,
+      "ST": 0.6055
     },
     "Repaint_yr": {
-      "S1": 0.2065,
-      "ST": 0.2254
+      "S1": 0.2091,
+      "ST": 0.2125
     },
     "CapEx": {
-      "S1": 0.137,
-      "ST": 0.1289
+      "S1": 0.1305,
+      "ST": 0.1327
     },
     "WACC": {
-      "S1": 0.0127,
-      "ST": 0.0196
+      "S1": 0.0148,
+      "ST": 0.0188
     },
     "Wash_OM": {
-      "S1": 0.0044,
+      "S1": 0.0051,
       "ST": 0.0051
     },
     "AFA": {
-      "S1": 0.0234,
-      "ST": 0.0253
+      "S1": 0.0251,
+      "ST": 0.0252
     },
     "R_solar": {
-      "S1": 0.0034,
-      "ST": 0.0074
+      "S1": 0.0066,
+      "ST": 0.007
     }
   },
   "tornado_data": [
     {
       "label": "MD Coincidence (0% to 100%)",
-      "low": -46.99,
-      "high": 27.05,
-      "span": 74.04
+      "low": -46.98,
+      "high": 26.77,
+      "span": 73.75
     },
     {
       "label": "Repaint Interval (4 to 10 yr)",
-      "low": -2.0,
-      "high": 55.41,
-      "span": 57.41
+      "low": -2.26,
+      "high": 55.13,
+      "span": 57.39
     },
     {
       "label": "Turnkey CapEx (RM 82 to 58)",
-      "low": 7.2,
-      "high": 41.22,
+      "low": 6.93,
+      "high": 40.94,
       "span": 34.01
     },
     {
       "label": "WACC (11% to 6%)",
-      "low": 16.25,
-      "high": 35.63,
-      "span": 19.39
+      "low": 16.0,
+      "high": 35.33,
+      "span": 19.32
     },
     {
       "label": "Annual Wash O&M (RM 1.50 to 0.50)",
-      "low": 23.69,
-      "high": 30.4,
+      "low": 23.41,
+      "high": 30.12,
       "span": 6.71
     },
     {
       "label": "AFA Surcharge (-2 to +6 sen)",
-      "low": 23.28,
-      "high": 38.33,
+      "low": 23.01,
+      "high": 38.05,
       "span": 15.04
     },
     {
       "label": "Weathered $R_{\\mathrm{solar}}$ (0.88 to 0.94)",
-      "low": 19.75,
-      "high": 29.96,
+      "low": 19.76,
+      "high": 29.97,
       "span": 10.21
     }
   ],
@@ -218,22 +218,22 @@
       88.58
     ],
     "TNB MV 50% MD": [
-      46.85,
-      59.57,
-      60.97,
-      62.33,
-      63.64,
-      64.91,
-      86.39
+      46.77,
+      59.47,
+      60.87,
+      62.22,
+      63.53,
+      64.8,
+      86.25
     ],
     "TNB MV 100% MD": [
-      66.93,
-      85.09,
-      87.09,
-      89.03,
-      90.91,
-      92.72,
-      123.41
+      66.77,
+      84.89,
+      86.89,
+      88.83,
+      90.7,
+      92.5,
+      123.13
     ],
     "Singapore Comm.": [
       67.1,
@@ -246,7 +246,7 @@
     ]
   },
   "min_md_coincidence_pct": {
-    "Subang_7d_CaseA_R092": 63.5,
+    "Subang_7d_CaseA_R092": 63.7,
     "Subang_5d_CaseA_R092": 79.5,
     "Senai_7d_CaseA_R092": 79.2,
     "Subang_7d_CaseB_R092": 81.6,

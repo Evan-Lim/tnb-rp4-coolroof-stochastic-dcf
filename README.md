@@ -8,10 +8,10 @@ Reproducible financial modelling and sensitivity analysis code accompanying the 
 
 This repository provides the deterministic and stochastic discounted cash flow (DCF) engine evaluating commercial and industrial cool-roof retrofits under Peninsular Malaysia's **1 July 2025 TNB Regulatory Period 4 (RP4)** unbundled non-domestic electricity tariffs and Singapore commercial electricity rates:
 
-1. **Three-Comparator Lifecycle DCF Engine** separating Case A (full bare-metal retrofit), Case B (incremental upgrade over aged cool-roof white), and Case C (fresh cool-roof white replacement) over a 10-year planning horizon at 8% WACC with periodic repainting and washing O&M.
+1. **Three-Comparator Lifecycle DCF Engine** separating Case A (full bare-metal retrofit), Case B (incremental upgrade over aged cool-roof white), and Case C (planned-selection incremental upgrade over fresh cool-roof white) over a 10-year planning horizon at 8% WACC with periodic repainting and washing O&M.
 2. **10,000-Iteration Monte Carlo Simulation** (seeded deterministically with `20270218`) quantifying NPV probability distributions and the false-positive simple payback trap across 9 tariff and site regimes.
-3. **Saltelli (2010) Variance-Based Sobol Global Sensitivity Analysis** (36,864 evaluations across 7 uncertain parameters) and deterministic tornado swings.
-4. **Zero-NPV Break-Even Frontiers** computing maximum viable turnkey CapEx ceilings and minimum TNB Medium Voltage Maximum Demand coincidence thresholds.
+3. **Quasi-Monte Carlo Saltelli (2010) Sobol Sensitivity Analysis** (294,912 evaluations from 32,768 scrambled Sobol pairs across 7 uncertain parameters) and deterministic tornado swings for the Subang 7-day TNB MV benchmark.
+4. **Zero-NPV Break-Even Frontiers** computing maximum viable turnkey CapEx ceilings (scaling periodic repainting proportionally at 66.2% of initial CapEx) and minimum TNB Medium Voltage Maximum Demand coincidence thresholds.
 
 ## Quick Start
 
