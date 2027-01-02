@@ -464,62 +464,86 @@ print(json.dumps(out_json, indent=2))
 # =====================================================================
 # FIGURE 1: Simple Payback vs 10-Year NPV Decision Trap
 # =====================================================================
-fig, ax = plt.subplots(figsize=(6.3, 3.7), dpi=300)
+fig, ax = plt.subplots(figsize=(6.9, 4.35), dpi=300)
 
+# Colour-coded by tariff/cost category for clean, uncluttered labels
 points = [
-    ("KL 7d Bare, MV 100%", 3.5, 26.8, "#1B5E8A", "o"),
-    ("SG 7d Bare (MY-Cost Parity)", 3.5, 27.4, "#00897B", "s"),
-    ("KL 5d Bare, MV 100%", 3.9, 15.0, "#1B5E8A", "^"),
-    ("JB 7d Bare, MV 100%", 3.9, 14.1, "#1B5E8A", "D"),
-    ("KL 7d Aged W, MV 100%", 3.5, 4.0, "#0F766E", "o"),
-    ("SG 7d Aged W (MY-Cost Parity)", 3.2, 7.2, "#0F766E", "s"),
-    ("KL 7d Bare, LV Gen", 4.8, -7.8, "#C62828", "o"),
-    ("KL 7d Bare, MV 50%", 4.9, -10.1, "#C62828", "s"),
-    ("KL 7d Aged W, LV Gen", 4.7, -5.8, "#DC2626", "^"),
-    ("KL 7d Aged W, MV 50%", 4.8, -6.8, "#DC2626", "D"),
-    ("SG 7d Bare (1.5x Local Cost)", 5.2, -24.2, "#7C3AED", "P"),
-    ("SG 7d Aged W (1.5x Local Cost)", 4.8, -10.0, "#7C3AED", "p"),
-    ("JB 7d Bare, LV Gen", 5.5, -19.4, "#7F1D1D", "v"),
-    ("KL 7d Fresh W, MV 100%", 9.5, -20.3, "#6B7280", "X"),
+    # (short_label, spp, npv, color, marker, group_key)
+    ("SG 7d Bare", 3.5, 27.4, "#00897B", "s", "sg_par"),
+    ("KL 7d Bare", 3.5, 26.8, "#1B5E8A", "o", "my_mv100"),
+    ("KL 5d Bare", 3.9, 15.0, "#1B5E8A", "^", "my_mv100"),
+    ("JB 7d Bare", 3.9, 14.1, "#1B5E8A", "D", "my_mv100"),
+    ("SG 7d Aged W", 3.2, 7.2, "#00897B", "s", "sg_par"),
+    ("KL 7d Aged W", 3.5, 4.0, "#1B5E8A", "o", "my_mv100"),
+    ("KL 7d Aged W (LV)", 4.7, -5.8, "#C62828", "^", "my_trap"),
+    ("KL 7d Aged W (MV 50%)", 4.8, -6.8, "#C62828", "D", "my_trap"),
+    ("KL 7d Bare (LV)", 4.8, -7.8, "#C62828", "o", "my_trap"),
+    ("SG 7d Aged W (1.5x)", 4.8, -10.1, "#7C3AED", "P", "sg_loc"),
+    ("KL 7d Bare (MV 50%)", 4.9, -10.1, "#C62828", "s", "my_trap"),
+    ("JB 7d Bare (LV)", 5.5, -19.4, "#C62828", "v", "my_trap"),
+    ("SG 7d Bare (1.5x)", 5.2, -24.2, "#7C3AED", "P", "sg_loc"),
+    ("KL 7d Fresh W (MV 100%)", 9.5, -20.3, "#6B7280", "X", "case_c"),
 ]
 
-ax.axvspan(2.0, 5.0, ymin=0.0, ymax=(0 - (-34)) / (42 - (-34)), color="#FEE2E2", alpha=0.55, zorder=0)
-ax.axvspan(2.0, 5.0, ymin=(0 - (-34)) / (42 - (-34)), ymax=1.0, color="#DCFCE7", alpha=0.45, zorder=0)
-ax.axhline(0, color="black", linewidth=0.9)
-ax.axvline(5.0, color="#374151", linewidth=0.9, linestyle="--")
+# Shade viable and false-positive trap quadrants
+ax.axvspan(2.0, 5.0, ymin=0.0, ymax=(0 - (-34)) / (43 - (-34)), color="#FEE2E2", alpha=0.52, zorder=0)
+ax.axvspan(2.0, 5.0, ymin=(0 - (-34)) / (43 - (-34)), ymax=1.0, color="#DCFCE7", alpha=0.42, zorder=0)
+ax.axhline(0, color="black", linewidth=0.95, zorder=2)
+ax.axvline(5.0, color="#374151", linewidth=0.95, linestyle="--", zorder=2)
 
-offsets = {
-    "KL 7d Bare, MV 100%": (0.42, -3.5),
-    "SG 7d Bare (MY-Cost Parity)": (0.42, 3.2),
-    "KL 5d Bare, MV 100%": (0.45, 3.4),
-    "JB 7d Bare, MV 100%": (0.55, -2.5),
-    "KL 7d Aged W, MV 100%": (-1.38, -2.5),
-    "SG 7d Aged W (MY-Cost Parity)": (-1.05, 8.2),
-    "KL 7d Bare, LV Gen": (-2.42, -4.5),
-    "KL 7d Bare, MV 50%": (0.35, -3.5),
-    "KL 7d Aged W, LV Gen": (-2.55, 1.5),
-    "KL 7d Aged W, MV 50%": (0.35, 1.6),
-    "SG 7d Bare (1.5x Local Cost)": (0.38, -3.0),
-    "SG 7d Aged W (1.5x Local Cost)": (-2.68, -9.8),
-    "JB 7d Bare, LV Gen": (0.35, 1.8),
-    "KL 7d Fresh W, MV 100%": (-2.45, -4.8),
+# Carefully placed non-overlapping absolute label coordinates (zero crossing leader lines)
+label_pos = {
+    "SG 7d Bare": (5.18, 30.8, "left"),
+    "KL 7d Bare": (5.18, 24.5, "left"),
+    "KL 5d Bare": (5.18, 18.2, "left"),
+    "JB 7d Bare": (5.18, 11.8, "left"),
+    "SG 7d Aged W": (2.15, 11.5, "left"),
+    "KL 7d Aged W": (2.15, 4.0, "left"),
+    "KL 7d Aged W (LV)": (2.15, -4.0, "left"),
+    "KL 7d Bare (LV)": (2.15, -10.8, "left"),
+    "SG 7d Aged W (1.5x)": (2.15, -18.2, "left"),
+    "KL 7d Aged W (MV 50%)": (5.45, -5.2, "left"),
+    "KL 7d Bare (MV 50%)": (5.45, -11.5, "left"),
+    "JB 7d Bare (LV)": (6.15, -18.5, "left"),
+    "SG 7d Bare (1.5x)": (6.15, -25.2, "left"),
+    "KL 7d Fresh W (MV 100%)": (8.95, -14.2, "center"),
 }
 
-for lbl, spp, npv, col, mk in points:
-    ax.scatter([spp], [npv], color=col, marker=mk, s=46, zorder=4, edgecolors="white", linewidths=0.5)
-    dx, dy = offsets[lbl]
-    ax.annotate(lbl, xy=(spp, npv), xytext=(spp + dx, npv + dy), fontsize=6.7,
-                arrowprops=dict(arrowstyle="-", color="#6B7280", lw=0.45))
+for lbl, spp, npv, col, mk, _ in points:
+    ax.scatter([spp], [npv], color=col, marker=mk, s=50, zorder=5, edgecolors="white", linewidths=0.6)
+    tx, ty, ha = label_pos[lbl]
+    ax.annotate(
+        lbl,
+        xy=(spp, npv),
+        xytext=(tx, ty),
+        ha=ha,
+        va="center",
+        fontsize=7.3,
+        color="#111827",
+        arrowprops=dict(arrowstyle="-", color="#6B7280", lw=0.55, shrinkA=2, shrinkB=3.5),
+        zorder=6,
+    )
 
-ax.text(2.12, -30.5, "False-Positive Payback Trap\n(SPP <= 5 yr but 10-yr NPV < 0)", fontsize=7.6, fontweight="bold", color="#991B1B")
-ax.text(2.12, 34.5, "Viable Investment Zone\n(SPP <= 5 yr and 10-yr NPV > 0)", fontsize=7.6, fontweight="bold", color="#166534")
-ax.text(5.15, 2.5, "5-Year Payback Hurdle", fontsize=7.4, color="#374151")
+# Clean legend in open top-right quadrant
+from matplotlib.lines import Line2D
+legend_handles = [
+    Line2D([0], [0], marker="o", color="w", label="Malaysia TNB MV 100% MD", markerfacecolor="#1B5E8A", markersize=6.8),
+    Line2D([0], [0], marker="s", color="w", label="Singapore (1.0x MY Parity Cost)", markerfacecolor="#00897B", markersize=6.5),
+    Line2D([0], [0], marker="o", color="w", label="Malaysia TNB LV / MV 50% MD", markerfacecolor="#C62828", markersize=6.8),
+    Line2D([0], [0], marker="P", color="w", label="Singapore (1.5x Local Cost)", markerfacecolor="#7C3AED", markersize=7.2),
+    Line2D([0], [0], marker="X", color="w", label="Fresh-White Case C Premium", markerfacecolor="#6B7280", markersize=7.0),
+]
+ax.legend(handles=legend_handles, loc="upper right", frameon=True, framealpha=0.95, fontsize=7.2, title="Market & Cost Regime", title_fontsize=7.5)
+
+ax.text(2.12, -31.2, "False-Positive Payback Trap\n(SPP <= 5 yr but 10-yr NPV < 0)", fontsize=7.8, fontweight="bold", color="#991B1B")
+ax.text(2.12, 36.2, "Viable Investment Zone\n(SPP <= 5 yr and 10-yr NPV > 0)", fontsize=7.8, fontweight="bold", color="#166534")
+ax.text(5.12, 2.2, "5-Year Payback Hurdle", fontsize=7.5, color="#374151")
 
 ax.set_xlabel("Simple Payback Period (Years)")
 ax.set_ylabel("10-Year Pre-Tax Real NPV at 8% Hurdle (RM m$^{-2}$)")
 ax.set_title("Simple Payback Period Versus 10-Year Lifecycle NPV (6-Year Repaint Horizon)")
 ax.set_xlim(2.0, 10.5)
-ax.set_ylim(-34, 42)
+ax.set_ylim(-34, 43)
 ax.grid(True)
 plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "ijomfa_fig1_payback_npv_trap.png"), dpi=300, bbox_inches="tight")
@@ -624,28 +648,38 @@ plt.close()
 # =====================================================================
 # FIGURE 4: Zero-NPV Managerial Break-Even Frontiers
 # =====================================================================
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.45), dpi=300)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.5), dpi=300)
 
-f_styles = [
-    ("TNB MV 100% MD", "#1B5E8A", "-o"),
-    ("Singapore Comm.", "#00897B", "-s"),
-    ("TNB LV General", "#D97706", "--^"),
-    ("TNB MV 50% MD", "#C62828", ":D"),
-]
-for lbl, col, fmt in f_styles:
-    ax1.plot(rep_horizons, capex_frontiers[lbl], fmt, color=col, linewidth=1.6, markersize=4.5, label=lbl)
+# Plot thick solid blue (TNB MV 100% MD) underneath and dashed hollow-square teal (Singapore Comm.) on top
+# so both nearly overlapping frontiers (RM 86.9 vs RM 87.3 at Yr 6) are unmistakably visible!
+ax1.plot(rep_horizons, capex_frontiers["TNB MV 100% MD"], "-o", color="#1B5E8A", linewidth=2.8, markersize=6.6, zorder=3, label="TNB MV 100% MD")
+ax1.plot(rep_horizons, capex_frontiers["Singapore Comm."], "--s", color="#00BFA5", linewidth=1.55, markersize=4.4,
+         markerfacecolor="white", markeredgewidth=1.4, zorder=4, label="Singapore Comm.")
+ax1.plot(rep_horizons, capex_frontiers["TNB LV General"], "--^", color="#D97706", linewidth=1.6, markersize=4.8, zorder=3, label="TNB LV General")
+ax1.plot(rep_horizons, capex_frontiers["TNB MV 50% MD"], ":D", color="#C62828", linewidth=1.6, markersize=4.2, zorder=3, label="TNB MV 50% MD")
+
+ax1.annotate(
+    "MV 100% & SG nearly coincide\n(RM 86.9 vs RM 87.3 at Yr 6)",
+    xy=(6.0, 87.1),
+    xytext=(5.15, 75.5),
+    fontsize=6.4,
+    color="#1E3A5F",
+    ha="left",
+    arrowprops=dict(arrowstyle="->", color="#1E3A5F", lw=0.65),
+    bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#CBD5E1", alpha=0.9),
+)
 
 ax1.axhline(68.0, color="black", linewidth=0.85, linestyle="-.")
-ax1.text(5.35, 70.2, "Malaysia Base CapEx (RM 68)", fontsize=6.9)
+ax1.text(5.35, 69.8, "Malaysia Base CapEx (RM 68)", fontsize=6.7)
 ax1.axhline(102.0, color="#7C3AED", linewidth=0.9, linestyle="--")
-ax1.text(4.08, 104.0, "SG 1.5x Local CapEx (RM 102 / SGD 31.4)", fontsize=6.7, color="#5B21B6")
+ax1.text(4.08, 104.0, "SG 1.5x Local CapEx (RM 102 / SGD 31.4)", fontsize=6.6, color="#5B21B6")
 ax1.set_xlabel("Coating Repainting Interval (Years)")
 ax1.set_ylabel("Max Viable Turnkey CapEx (RM m$^{-2}$)")
 ax1.set_title("(a) CapEx Ceiling (8% Hurdle, 66.2% Repaint)")
 ax1.set_xticks(rep_horizons)
 ax1.set_ylim(35, 136)
 ax1.grid(True)
-ax1.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=6.7)
+ax1.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=6.7)
 
 r_mesh = np.linspace(0.86, 0.96, 60)
 md_mesh = np.linspace(0.0, 1.0, 60)
