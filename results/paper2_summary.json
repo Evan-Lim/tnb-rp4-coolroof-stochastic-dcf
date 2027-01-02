@@ -35,11 +35,118 @@
       "spp": 3.49,
       "npv": 3.97
     },
-    "Changi_7d_A_SG": {
+    "Subang_7d_C_LV": {
+      "annual_sav": 1.58,
+      "spp": 12.65,
+      "npv": -23.88
+    },
+    "Subang_7d_C_MV50": {
+      "annual_sav": 1.52,
+      "spp": 13.16,
+      "npv": -24.29
+    },
+    "Subang_7d_C_MV100": {
+      "annual_sav": 2.11,
+      "spp": 9.48,
+      "npv": -20.33
+    },
+    "Subang_5d_A_LV": {
+      "annual_sav": 11.42,
+      "spp": 5.96,
+      "npv": -26.45
+    },
+    "Subang_5d_A_MV50": {
+      "annual_sav": 12.16,
+      "spp": 5.59,
+      "npv": -21.49
+    },
+    "Subang_5d_A_MV100": {
+      "annual_sav": 17.59,
+      "spp": 3.87,
+      "npv": 14.99
+    },
+    "Senai_7d_A_LV": {
+      "annual_sav": 12.47,
+      "spp": 5.45,
+      "npv": -19.41
+    },
+    "Senai_7d_A_MV50": {
+      "annual_sav": 12.4,
+      "spp": 5.48,
+      "npv": -19.86
+    },
+    "Senai_7d_A_MV100": {
+      "annual_sav": 17.46,
+      "spp": 3.89,
+      "npv": 14.1
+    },
+    "Changi_7d_A_Parity1x": {
       "annual_sav": 19.44,
       "spp": 3.5,
       "npv": 27.38
+    },
+    "Changi_7d_B_Parity1x": {
+      "annual_sav": 6.21,
+      "spp": 3.22,
+      "npv": 7.18
+    },
+    "Changi_7d_A_Local1_5x": {
+      "annual_sav": 19.44,
+      "spp": 5.25,
+      "npv": -24.16
+    },
+    "Changi_7d_B_Local1_5x": {
+      "annual_sav": 6.21,
+      "spp": 4.83,
+      "npv": -10.06
+    },
+    "Changi_7d_A_GCMI2_29x": {
+      "annual_sav": 19.44,
+      "spp": 8.02,
+      "npv": -105.84
+    },
+    "Changi_7d_B_GCMI2_29x": {
+      "annual_sav": 6.21,
+      "spp": 7.38,
+      "npv": -37.39
+    },
+    "Changi_7d_C_Parity1x": {
+      "annual_sav": 2.34,
+      "spp": 8.55,
+      "npv": -18.78
     }
+  },
+  "robustness_checks": {
+    "Subang_7d_A_LV": {
+      "base_pretax_10yr_8pct": -7.78,
+      "aftertax_expensed_8pct_24Tc": -5.91,
+      "aftertax_expensed_6_5pct_24Tc": -3.0,
+      "aftertax_capitalised_8pct_24Tc": -11.28,
+      "aftertax_capitalised_6_5pct_24Tc": -7.58,
+      "prorata_residual_10yr_8pct": -0.83,
+      "two_cycle_12yr_8pct": 3.12,
+      "real_tariff_esc_2pct_10yr_8pct": -0.03
+    },
+    "Subang_7d_A_MV100": {
+      "base_pretax_10yr_8pct": 26.77,
+      "aftertax_expensed_8pct_24Tc": 20.34,
+      "aftertax_expensed_6_5pct_24Tc": 25.13,
+      "aftertax_capitalised_8pct_24Tc": 14.97,
+      "aftertax_capitalised_6_5pct_24Tc": 20.55,
+      "prorata_residual_10yr_8pct": 33.72,
+      "two_cycle_12yr_8pct": 41.92,
+      "real_tariff_esc_2pct_10yr_8pct": 37.33
+    },
+    "Changi_7d_A_Local1_5x": {
+      "base_pretax_10yr_8pct": -24.16,
+      "aftertax_expensed_6_5pct_17Tc": -16.01,
+      "prorata_residual_10yr_8pct": -13.74,
+      "two_cycle_12yr_8pct": -9.34
+    }
+  },
+  "sg_breakeven_cost_multiplier": {
+    "CaseA": 1.266,
+    "CaseB": 1.208
   },
   "mc_summary": {
     "Subang_A_LV": {
@@ -131,6 +238,26 @@
       "prob_pos": 83.6,
       "prob_trap": 16.3,
       "median_spp": 3.42
+    },
+    "Changi_A_SG_Local": {
+      "mean": -66.83,
+      "std": 24.19,
+      "p10": -97.88,
+      "p50": -65.35,
+      "p90": -37.76,
+      "prob_pos": 0.1,
+      "prob_trap": 0.2,
+      "median_spp": 6.74
+    },
+    "Changi_B_SG_Local": {
+      "mean": -25.0,
+      "std": 10.9,
+      "p10": -39.15,
+      "p50": -24.37,
+      "p90": -11.68,
+      "prob_pos": 0.5,
+      "prob_trap": 8.5,
+      "median_spp": 6.38
     }
   },
   "sobol_summary": {
@@ -146,7 +273,7 @@
       "S1": 0.1305,
       "ST": 0.1327
     },
-    "WACC": {
+    "Hurdle_r": {
       "S1": 0.0148,
       "ST": 0.0188
     },
@@ -183,7 +310,7 @@
       "span": 34.01
     },
     {
-      "label": "WACC (11% to 6%)",
+      "label": "Pre-Tax Real Hurdle (11% to 6%)",
       "low": 16.0,
       "high": 35.33,
       "span": 19.32
@@ -243,6 +370,15 @@
       91.15,
       92.96,
       123.73
+    ],
+    "Singapore Comm. (SG Wash)": [
+      65.28,
+      83.0,
+      84.95,
+      86.85,
+      88.67,
+      90.44,
+      120.38
     ]
   },
   "min_md_coincidence_pct": {

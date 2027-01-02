@@ -2,8 +2,11 @@
 Paper 2 (IJOMFA) Stochastic Techno-Economic DCF, Sobol Sensitivity, and
 Break-Even Frontier Analysis under Malaysia's July 2025 TNB RP4 Tariffs
 and Singapore Commercial Rates.
-Anchored strictly to the audited 8,760-hr dynamic energy savings and official
-1 July 2025 TNB RP4 tariff schedule.
+
+Anchored strictly to simulated 8,760-hr dynamic energy savings, official
+1 July 2025 TNB RP4 & Q3 2025 SP Group tariffs, Turner & Townsend (2025)
+Singapore-to-Kuala Lumpur construction cost benchmarking (2.29x), and
+pre-tax / after-tax / terminal-value / tariff-escalation robustness checks.
 """
 import json
 import os
@@ -15,8 +18,6 @@ import matplotlib.pyplot as plt
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(BASE_DIR, "figures")
-RES_DIR = os.path.join(BASE_DIR, "results")
-os.makedirs(RES_DIR, exist_ok=True)
 os.makedirs(OUT_DIR, exist_ok=True)
 
 plt.rcParams.update({
@@ -27,7 +28,7 @@ plt.rcParams.update({
     "axes.labelsize": 9.0,
     "xtick.labelsize": 8.2,
     "ytick.labelsize": 8.2,
-    "legend.fontsize": 7.8,
+    "legend.fontsize": 7.6,
     "axes.linewidth": 0.75,
     "grid.linewidth": 0.4,
     "grid.alpha": 0.45,
@@ -39,11 +40,13 @@ plt.rcParams.update({
 TNB_LV_GEN = 0.2703 + 0.0883 + 0.1482  # RM 0.5068 / kWh
 TNB_MV_GEN_E = 0.2983                  # RM 0.2983 / kWh
 TNB_MV_GEN_MD = 29.43 + 59.84          # RM 89.27 / kW / month
-SG_COMM_RATE = 0.90                    # RM 0.90 / kWh (approx. SGD 0.27-0.29/kWh)
+SG_COMM_RATE = 0.90                    # RM 0.90 / kWh (SGD 0.277/kWh excl. 9% GST at RM 3.25/SGD)
 
-# Audited 8,760-hr dynamic energy and peak cooling savings (8,760-hr dynamic thermal model)
-# Linear exact interpolation across R_solar in [0.88, 0.94]
-# Subang 7-day Case A (Bare Metal):
+# Cross-border construction cost ratio (Turner & Townsend GCMI 2025: USD 3,104 vs 1,354 / m2)
+SG_GCMI_RATIO = 3104.0 / 1354.0        # 2.2925x
+SG_CONSERVATIVE_RATIO = 1.50           # Conservative coating-retrofit local multiplier
+
+# Simulated 8,760-hr dynamic energy and peak cooling savings
 R_GRID = np.array([0.88, 0.90, 0.92, 0.94])
 SUBANG_7D_A_E = np.array([26.53, 27.28, 28.02, 28.76])
 SUBANG_7D_A_P = np.array([9.7, 10.0, 10.26, 10.5])      # We/m2
@@ -66,18 +69,63 @@ CHANGI_7D_A_E = np.array([20.4, 21.0, 21.6, 22.2])
 CHANGI_7D_B_E = np.array([5.7, 6.3, 6.9, 7.5])
 
 
-def dcf_10yr(annual_sav_rm, capex_rm, repaint_rm, wash_rm, repaint_yr=6, wacc=0.08, horizon=10):
-    """Exact 10-year lifecycle NPV (RM/m2) and simple payback (yr)."""
-    net_annual = annual_sav_rm - wash_rm
+def dcf_horizon(
+    annual_sav_rm,
+    capex_rm,
+    repaint_rm,
+    wash_rm,
+    repaint_yr=6,
+    rate=0.08,
+    horizon=10,
+    salvage_prorata=False,
+    tariff_real_esc=0.0,
+):
+    """Pre-tax real lifecycle NPV (RM/m2) and simple payback (yr)."""
     years = np.arange(1, horizon + 1, dtype=float)
-    cfs = np.full(horizon, net_annual, dtype=float)
+    sav_stream = annual_sav_rm * ((1.0 + tariff_real_esc) ** (years - 1.0))
+    cfs = sav_stream - wash_rm
+    last_rep_yr = 0
     if repaint_yr < horizon:
-        # Repaint occurs at multiples of repaint_yr strictly before horizon end
         for yr in range(int(repaint_yr), horizon, int(repaint_yr)):
             cfs[yr - 1] -= repaint_rm
-    npv = -capex_rm + float(np.sum(cfs / ((1.0 + wacc) ** years)))
+            last_rep_yr = yr
+    if salvage_prorata and last_rep_yr > 0:
+        rem_frac = max(0.0, (last_rep_yr + repaint_yr - horizon) / float(repaint_yr))
+        cfs[-1] += rem_frac * repaint_rm
+    npv = -capex_rm + float(np.sum(cfs / ((1.0 + rate) ** years)))
     spp = capex_rm / annual_sav_rm if annual_sav_rm > 0 else np.inf
     return npv, spp
+
+
+def dcf_after_tax(
+    annual_sav_rm,
+    capex_rm,
+    repaint_rm,
+    wash_rm,
+    tax_rate=0.24,
+    at_wacc=0.065,
+    repaint_yr=6,
+    horizon=10,
+    expensed_capex=True,
+):
+    """After-tax corporate DCF under LHDN ITA 1967 Section 33(1)(c) maintenance
+    expensing (expensed_capex=True) or 10-year straight-line capital allowance
+    (expensed_capex=False, with Year 6 repaint & annual wash expensed)."""
+    years = np.arange(1, horizon + 1, dtype=float)
+    net_op_at = (annual_sav_rm - wash_rm) * (1.0 - tax_rate)
+    cfs = np.full(horizon, net_op_at, dtype=float)
+    if repaint_yr < horizon:
+        for yr in range(int(repaint_yr), horizon, int(repaint_yr)):
+            cfs[yr - 1] -= repaint_rm * (1.0 - tax_rate)
+    if expensed_capex:
+        # Routine recoating expensed in Year 0 (tax shield realised at Year 1 or Year 0;
+        # matching instantaneous deduction yields -(1 - tax_rate) * capex_rm)
+        cf0 = -capex_rm * (1.0 - tax_rate)
+    else:
+        # Capitalised initial CapEx depreciated straight-line over 10 years
+        cf0 = -capex_rm
+        cfs += (capex_rm / float(horizon)) * tax_rate
+    return cf0 + float(np.sum(cfs / ((1.0 + at_wacc) ** years)))
 
 
 def annual_bill_savings(e_kwh, p_we, tariff_mode, md_coinc=1.0, afa_rm=0.0):
@@ -92,7 +140,9 @@ def annual_bill_savings(e_kwh, p_we, tariff_mode, md_coinc=1.0, afa_rm=0.0):
     raise ValueError(tariff_mode)
 
 
-# Verify parity with deterministic baseline checks (Subang 7-day R=0.92)
+# =====================================================================
+# DETERMINISTIC BASELINE & SENSITIVITY ROBUSTNESS CHECKS
+# =====================================================================
 parity_checks = {}
 for mode, md, lbl in [
     ("TNB_LV", 0.0, "Subang_7d_A_LV"),
@@ -101,7 +151,7 @@ for mode, md, lbl in [
     ("TNB_MV", 1.0, "Subang_7d_A_MV100"),
 ]:
     sav = annual_bill_savings(28.02, 10.26, mode, md)
-    npv, spp = dcf_10yr(sav, 68.0, 45.0, 1.00, repaint_yr=6, wacc=0.08)
+    npv, spp = dcf_horizon(sav, 68.0, 45.0, 1.00, repaint_yr=6, rate=0.08)
     parity_checks[lbl] = {"annual_sav": round(sav, 2), "spp": round(spp, 2), "npv": round(npv, 2)}
 
 for mode, md, lbl in [
@@ -110,12 +160,74 @@ for mode, md, lbl in [
     ("TNB_MV", 1.0, "Subang_7d_B_MV100"),
 ]:
     sav = annual_bill_savings(8.44, 3.0, mode, md)
-    npv, spp = dcf_10yr(sav, 20.0, 15.0, 0.75, repaint_yr=6, wacc=0.08)
+    npv, spp = dcf_horizon(sav, 20.0, 15.0, 0.75, repaint_yr=6, rate=0.08)
     parity_checks[lbl] = {"annual_sav": round(sav, 2), "spp": round(spp, 2), "npv": round(npv, 2)}
 
+for mode, md, lbl in [
+    ("TNB_LV", 0.0, "Subang_7d_C_LV"),
+    ("TNB_MV", 0.5, "Subang_7d_C_MV50"),
+    ("TNB_MV", 1.0, "Subang_7d_C_MV100"),
+]:
+    sav = annual_bill_savings(3.12, 1.1, mode, md)
+    npv, spp = dcf_horizon(sav, 20.0, 15.0, 0.75, repaint_yr=6, rate=0.08)
+    parity_checks[lbl] = {"annual_sav": round(sav, 2), "spp": round(spp, 2), "npv": round(npv, 2)}
+
+# Subang 5d & Senai 7d Case A
+for lbl, ev, pv, mode, md in [
+    ("Subang_5d_A_LV", 22.53, 10.15, "TNB_LV", 0.0),
+    ("Subang_5d_A_MV50", 22.53, 10.15, "TNB_MV", 0.5),
+    ("Subang_5d_A_MV100", 22.53, 10.15, "TNB_MV", 1.0),
+    ("Senai_7d_A_LV", 24.60, 9.45, "TNB_LV", 0.0),
+    ("Senai_7d_A_MV50", 24.60, 9.45, "TNB_MV", 0.5),
+    ("Senai_7d_A_MV100", 24.60, 9.45, "TNB_MV", 1.0),
+]:
+    sav = annual_bill_savings(ev, pv, mode, md)
+    npv, spp = dcf_horizon(sav, 68.0, 45.0, 1.00, repaint_yr=6, rate=0.08)
+    parity_checks[lbl] = {"annual_sav": round(sav, 2), "spp": round(spp, 2), "npv": round(npv, 2)}
+
+# Singapore Changi: 1.0x MY cost parity (tariff-isolation benchmark) vs 1.5x conservative local vs 2.29x GCMI parity
 sav_sg_a = annual_bill_savings(21.6, 7.6, "SG_COMM")
-npv_sg_a, spp_sg_a = dcf_10yr(sav_sg_a, 68.0, 45.0, 1.00, repaint_yr=6, wacc=0.08)
-parity_checks["Changi_7d_A_SG"] = {"annual_sav": round(sav_sg_a, 2), "spp": round(spp_sg_a, 2), "npv": round(npv_sg_a, 2)}
+sav_sg_b = annual_bill_savings(6.9, 2.5, "SG_COMM")
+sav_sg_c = annual_bill_savings(2.6, 0.9, "SG_COMM")
+for mult, tag in [(1.0, "Parity1x"), (1.5, "Local1_5x"), (SG_GCMI_RATIO, "GCMI2_29x")]:
+    npv_a, spp_a = dcf_horizon(sav_sg_a, 68.0 * mult, 45.0 * mult, 1.00 * mult, repaint_yr=6, rate=0.08)
+    npv_b, spp_b = dcf_horizon(sav_sg_b, 20.0 * mult, 15.0 * mult, 0.75 * mult, repaint_yr=6, rate=0.08)
+    parity_checks[f"Changi_7d_A_{tag}"] = {"annual_sav": round(sav_sg_a, 2), "spp": round(spp_a, 2), "npv": round(npv_a, 2)}
+    parity_checks[f"Changi_7d_B_{tag}"] = {"annual_sav": round(sav_sg_b, 2), "spp": round(spp_b, 2), "npv": round(npv_b, 2)}
+npv_sg_c, spp_sg_c = dcf_horizon(sav_sg_c, 20.0, 15.0, 0.75, repaint_yr=6, rate=0.08)
+parity_checks["Changi_7d_C_Parity1x"] = {"annual_sav": round(sav_sg_c, 2), "spp": round(spp_sg_c, 2), "npv": round(npv_sg_c, 2)}
+
+# Structural Finance Robustness Checks (After-Tax, Residual Value, 12-Yr Cycle, +2% Real Tariff Escalation)
+sav_lv = annual_bill_savings(28.02, 10.26, "TNB_LV", 0.0)
+sav_mv100 = annual_bill_savings(28.02, 10.26, "TNB_MV", 1.0)
+robustness_checks = {
+    "Subang_7d_A_LV": {
+        "base_pretax_10yr_8pct": round(dcf_horizon(sav_lv, 68.0, 45.0, 1.00, 6, 0.08, 10)[0], 2),
+        "aftertax_expensed_8pct_24Tc": round(dcf_after_tax(sav_lv, 68.0, 45.0, 1.00, 0.24, 0.08, 6, 10, True), 2),
+        "aftertax_expensed_6_5pct_24Tc": round(dcf_after_tax(sav_lv, 68.0, 45.0, 1.00, 0.24, 0.065, 6, 10, True), 2),
+        "aftertax_capitalised_8pct_24Tc": round(dcf_after_tax(sav_lv, 68.0, 45.0, 1.00, 0.24, 0.08, 6, 10, False), 2),
+        "aftertax_capitalised_6_5pct_24Tc": round(dcf_after_tax(sav_lv, 68.0, 45.0, 1.00, 0.24, 0.065, 6, 10, False), 2),
+        "prorata_residual_10yr_8pct": round(dcf_horizon(sav_lv, 68.0, 45.0, 1.00, 6, 0.08, 10, salvage_prorata=True)[0], 2),
+        "two_cycle_12yr_8pct": round(dcf_horizon(sav_lv, 68.0, 45.0, 1.00, 6, 0.08, 12)[0], 2),
+        "real_tariff_esc_2pct_10yr_8pct": round(dcf_horizon(sav_lv, 68.0, 45.0, 1.00, 6, 0.08, 10, tariff_real_esc=0.02)[0], 2),
+    },
+    "Subang_7d_A_MV100": {
+        "base_pretax_10yr_8pct": round(dcf_horizon(sav_mv100, 68.0, 45.0, 1.00, 6, 0.08, 10)[0], 2),
+        "aftertax_expensed_8pct_24Tc": round(dcf_after_tax(sav_mv100, 68.0, 45.0, 1.00, 0.24, 0.08, 6, 10, True), 2),
+        "aftertax_expensed_6_5pct_24Tc": round(dcf_after_tax(sav_mv100, 68.0, 45.0, 1.00, 0.24, 0.065, 6, 10, True), 2),
+        "aftertax_capitalised_8pct_24Tc": round(dcf_after_tax(sav_mv100, 68.0, 45.0, 1.00, 0.24, 0.08, 6, 10, False), 2),
+        "aftertax_capitalised_6_5pct_24Tc": round(dcf_after_tax(sav_mv100, 68.0, 45.0, 1.00, 0.24, 0.065, 6, 10, False), 2),
+        "prorata_residual_10yr_8pct": round(dcf_horizon(sav_mv100, 68.0, 45.0, 1.00, 6, 0.08, 10, salvage_prorata=True)[0], 2),
+        "two_cycle_12yr_8pct": round(dcf_horizon(sav_mv100, 68.0, 45.0, 1.00, 6, 0.08, 12)[0], 2),
+        "real_tariff_esc_2pct_10yr_8pct": round(dcf_horizon(sav_mv100, 68.0, 45.0, 1.00, 6, 0.08, 10, tariff_real_esc=0.02)[0], 2),
+    },
+    "Changi_7d_A_Local1_5x": {
+        "base_pretax_10yr_8pct": round(dcf_horizon(sav_sg_a, 102.0, 67.5, 1.50, 6, 0.08, 10)[0], 2),
+        "aftertax_expensed_6_5pct_17Tc": round(dcf_after_tax(sav_sg_a, 102.0, 67.5, 1.50, 0.17, 0.065, 6, 10, True), 2),
+        "prorata_residual_10yr_8pct": round(dcf_horizon(sav_sg_a, 102.0, 67.5, 1.50, 6, 0.08, 10, salvage_prorata=True)[0], 2),
+        "two_cycle_12yr_8pct": round(dcf_horizon(sav_sg_a, 102.0, 67.5, 1.50, 6, 0.08, 12)[0], 2),
+    },
+}
 
 # =====================================================================
 # 2. 10,000-RUN MONTE CARLO STOCHASTIC DCF SIMULATION
@@ -124,7 +236,7 @@ rng = np.random.default_rng(20270218)
 N_MC = 10000
 
 
-def run_mc_scenario(e_arr, p_arr, tariff_mode, case_type, md_dist_type="uniform"):
+def run_mc_scenario(e_arr, p_arr, tariff_mode, case_type, md_dist_type="uniform", cost_mult_tri=None):
     r_samp = rng.triangular(0.88, 0.92, 0.94, N_MC)
     e_samp = np.interp(r_samp, R_GRID, e_arr)
     p_samp = np.interp(r_samp, R_GRID, p_arr) if p_arr is not None else np.zeros(N_MC)
@@ -140,9 +252,14 @@ def run_mc_scenario(e_arr, p_arr, tariff_mode, case_type, md_dist_type="uniform"
         repaint = capex * repaint_ratio
         wash = rng.uniform(0.35, 1.15, N_MC)
 
-    wacc = rng.triangular(0.06, 0.08, 0.11, N_MC)
+    if cost_mult_tri is not None:
+        cm = rng.triangular(cost_mult_tri[0], cost_mult_tri[1], cost_mult_tri[2], N_MC)
+        capex = capex * cm
+        repaint = repaint * cm
+        wash = wash * cm
+
+    hurdle = rng.triangular(0.06, 0.08, 0.11, N_MC)
     afa = rng.triangular(-0.02, 0.00, 0.06, N_MC) if tariff_mode != "SG_COMM" else np.zeros(N_MC)
-    # Repaint life: triangular 4 to 10 years, rounded to nearest integer year
     rep_yr = np.rint(rng.triangular(4.0, 6.0, 10.0, N_MC)).astype(int)
 
     if tariff_mode == "TNB_MV":
@@ -157,7 +274,7 @@ def run_mc_scenario(e_arr, p_arr, tariff_mode, case_type, md_dist_type="uniform"
     spps = np.empty(N_MC)
     for i in range(N_MC):
         sav = annual_bill_savings(e_samp[i], p_samp[i], tariff_mode, md_c[i], afa[i])
-        npvs[i], spps[i] = dcf_10yr(sav, capex[i], repaint[i], wash[i], rep_yr[i], wacc[i], 10)
+        npvs[i], spps[i] = dcf_horizon(sav, capex[i], repaint[i], wash[i], rep_yr[i], hurdle[i], 10)
 
     return {
         "npvs": npvs,
@@ -173,6 +290,8 @@ def run_mc_scenario(e_arr, p_arr, tariff_mode, case_type, md_dist_type="uniform"
     }
 
 
+# Keep original 9 scenarios in exact seed order for full backward reproducibility,
+# then append the 2 Singapore local-cost scenarios (Triangular 1.50, 1.85, 2.29x MY cost)
 mc_results = {
     "Subang_A_LV": run_mc_scenario(SUBANG_7D_A_E, SUBANG_7D_A_P, "TNB_LV", "A"),
     "Subang_A_MV_Mixed": run_mc_scenario(SUBANG_7D_A_E, SUBANG_7D_A_P, "TNB_MV", "A", "uniform"),
@@ -183,23 +302,23 @@ mc_results = {
     "Subang_B_LV": run_mc_scenario(SUBANG_7D_B_E, SUBANG_7D_B_P, "TNB_LV", "B"),
     "Subang_B_MV_Peak": run_mc_scenario(SUBANG_7D_B_E, SUBANG_7D_B_P, "TNB_MV", "B", "afternoon"),
     "Changi_B_SG": run_mc_scenario(CHANGI_7D_B_E, None, "SG_COMM", "B"),
+    "Changi_A_SG_Local": run_mc_scenario(CHANGI_7D_A_E, None, "SG_COMM", "A", cost_mult_tri=(1.50, 1.85, 2.29)),
+    "Changi_B_SG_Local": run_mc_scenario(CHANGI_7D_B_E, None, "SG_COMM", "B", cost_mult_tri=(1.50, 1.85, 2.29)),
 }
 
 # =====================================================================
 # 3. SALTELLI (2010) SOBOL VARIANCE-BASED SENSITIVITY ANALYSIS
 #    Subang 7-day Case A under TNB MV (full MD range 0-1)
 # =====================================================================
-# Parameters (k=7): [MD_coinc, Repaint_yr, CapEx, WACC, Wash_OM, AFA, R_solar]
 def eval_subang_mv_a(X):
-    """Vectorized Saltelli evaluator returning 10-yr NPV (RM/m2)."""
-    md_c, rep_y, cap, wacc, wash, afa, r_sol = [X[:, j] for j in range(7)]
+    md_c, rep_y, cap, hurdle, wash, afa, r_sol = [X[:, j] for j in range(7)]
     e_val = np.interp(r_sol, R_GRID, SUBANG_7D_A_E)
     p_val = np.interp(r_sol, R_GRID, SUBANG_7D_A_P)
     sav = e_val * (TNB_MV_GEN_E + afa) + (p_val / 1000.0) * TNB_MV_GEN_MD * 12.0 * md_c
-    rep_cost = (45.0 / 68.0) * cap  # 66.2% base repaint-to-CapEx ratio
+    rep_cost = (45.0 / 68.0) * cap
     rep_int = np.rint(rep_y).astype(int)
     yrs = np.arange(1, 11, dtype=float)[None, :]
-    disc = (1.0 + wacc[:, None]) ** (-yrs)
+    disc = (1.0 + hurdle[:, None]) ** (-yrs)
     pv_net = np.sum((sav - wash)[:, None] * disc, axis=1)
     rep_mask = ((yrs < 10) & ((yrs % rep_int[:, None]) == 0)).astype(float)
     pv_rep = np.sum(rep_cost[:, None] * rep_mask * disc, axis=1)
@@ -208,17 +327,17 @@ def eval_subang_mv_a(X):
 
 def sample_unit_to_params(U):
     X = np.empty_like(U)
-    X[:, 0] = U[:, 0]                          # MD coincidence [0, 1]
-    X[:, 1] = 4.0 + U[:, 1] * 6.0              # Repaint horizon [4, 10] yr
-    X[:, 2] = 58.0 + U[:, 2] * 24.0            # CapEx [58, 82] RM/m2
-    X[:, 3] = 0.06 + U[:, 3] * 0.05            # WACC [6%, 11%]
-    X[:, 4] = 0.50 + U[:, 4] * 1.00            # Wash O&M [0.50, 1.50]
-    X[:, 5] = -0.02 + U[:, 5] * 0.08           # AFA [-0.02, +0.06] RM/kWh
-    X[:, 6] = 0.88 + U[:, 6] * 0.06            # R_solar [0.88, 0.94]
+    X[:, 0] = U[:, 0]
+    X[:, 1] = 4.0 + U[:, 1] * 6.0
+    X[:, 2] = 58.0 + U[:, 2] * 24.0
+    X[:, 3] = 0.06 + U[:, 3] * 0.05
+    X[:, 4] = 0.50 + U[:, 4] * 1.00
+    X[:, 5] = -0.02 + U[:, 5] * 0.08
+    X[:, 6] = 0.88 + U[:, 6] * 0.06
     return X
 
 
-N_SOB = 32768  # 2^15 scrambled Sobol QMC pairs (294,912 DCF evaluations)
+N_SOB = 32768
 k_dim = 7
 sobol_sampler = qmc.Sobol(d=2 * k_dim, scramble=True, seed=20270218)
 U_qmc = sobol_sampler.random_base2(m=15)
@@ -232,19 +351,18 @@ param_names = [
     "MD Coincidence ($\\phi_{\\mathrm{MD}}$)",
     "Repaint Interval ($L_{\\mathrm{rep}}$)",
     "Turnkey CapEx",
-    "Discount Rate (WACC)",
+    "Pre-Tax Real Hurdle ($r$)",
     "Annual Wash O&M",
     "Monthly AFA Shift",
     "Weathered $R_{\\mathrm{solar}}$",
 ]
-param_keys = ["MD_coinc", "Repaint_yr", "CapEx", "WACC", "Wash_OM", "AFA", "R_solar"]
+param_keys = ["MD_coinc", "Repaint_yr", "CapEx", "Hurdle_r", "Wash_OM", "AFA", "R_solar"]
 S1 = []
 ST = []
 for j in range(k_dim):
     ABj = A.copy()
     ABj[:, j] = B[:, j]
     fABj = eval_subang_mv_a(ABj)
-    # Saltelli (2010) Jansen estimators
     s1_j = np.mean(fB * (fABj - fA)) / var_y
     st_j = 0.5 * np.mean((fA - fABj) ** 2) / var_y
     S1.append(max(0.0, float(s1_j)))
@@ -254,14 +372,13 @@ sobol_summary = {
     k: {"S1": round(s1, 4), "ST": round(st, 4)} for k, s1, st in zip(param_keys, S1, ST)
 }
 
-# Deterministic Tornado around Subang 7-day MV 100% MD Case A base (NPV = +26.82)
 base_x = [1.0, 6.0, 68.0, 0.08, 1.00, 0.00, 0.92]
 base_npv = float(eval_subang_mv_a(np.array([base_x]))[0])
 bounds_tornado = [
     ("MD Coincidence (0% to 100%)", 0, 0.0, 1.0),
     ("Repaint Interval (4 to 10 yr)", 1, 4.0, 10.0),
     ("Turnkey CapEx (RM 82 to 58)", 2, 82.0, 58.0),
-    ("WACC (11% to 6%)", 3, 0.11, 0.06),
+    ("Pre-Tax Real Hurdle (11% to 6%)", 3, 0.11, 0.06),
     ("Annual Wash O&M (RM 1.50 to 0.50)", 4, 1.50, 0.50),
     ("AFA Surcharge (-2 to +6 sen)", 5, -0.02, 0.06),
     ("Weathered $R_{\\mathrm{solar}}$ (0.88 to 0.94)", 6, 0.88, 0.94),
@@ -277,35 +394,38 @@ for lbl, idx, lo_v, hi_v in bounds_tornado:
 # =====================================================================
 # 4. ZERO-NPV BREAK-EVEN CAPEX & MD COINCIDENCE FRONTIERS
 # =====================================================================
-def max_capex_for_zero_npv(annual_sav, wash, repaint_yr, wacc=0.08, repaint_ratio=45.0/68.0, horizon=10):
+def max_capex_for_zero_npv(annual_sav, wash, repaint_yr, rate=0.08, repaint_ratio=45.0 / 68.0, horizon=10):
     years = np.arange(1, horizon + 1, dtype=float)
-    pv_net_sav = float(np.sum((annual_sav - wash) / ((1.0 + wacc) ** years)))
+    pv_net_sav = float(np.sum((annual_sav - wash) / ((1.0 + rate) ** years)))
     rep_factor = 0.0
     if repaint_yr < horizon:
         for yr in range(int(repaint_yr), horizon, int(repaint_yr)):
-            rep_factor += repaint_ratio / ((1.0 + wacc) ** yr)
+            rep_factor += repaint_ratio / ((1.0 + rate) ** yr)
     return pv_net_sav / (1.0 + rep_factor)
+
 
 rep_horizons = [4, 5, 6, 7, 8, 9, 10]
 capex_frontiers = {}
-for lbl, mode, md, e_v, p_v in [
-    ("TNB LV General", "TNB_LV", 0.0, 28.02, 10.26),
-    ("TNB MV 50% MD", "TNB_MV", 0.5, 28.02, 10.26),
-    ("TNB MV 100% MD", "TNB_MV", 1.0, 28.02, 10.26),
-    ("Singapore Comm.", "SG_COMM", 0.0, 21.60, 7.6),
+for lbl, mode, md, e_v, p_v, w_v in [
+    ("TNB LV General", "TNB_LV", 0.0, 28.02, 10.26, 1.00),
+    ("TNB MV 50% MD", "TNB_MV", 0.5, 28.02, 10.26, 1.00),
+    ("TNB MV 100% MD", "TNB_MV", 1.0, 28.02, 10.26, 1.00),
+    ("Singapore Comm.", "SG_COMM", 0.0, 21.60, 7.6, 1.00),
+    ("Singapore Comm. (SG Wash)", "SG_COMM", 0.0, 21.60, 7.6, 1.50),
 ]:
     sav = annual_bill_savings(e_v, p_v, mode, md)
-    capex_frontiers[lbl] = [round(max_capex_for_zero_npv(sav, 1.00, r), 2) for r in rep_horizons]
+    capex_frontiers[lbl] = [round(max_capex_for_zero_npv(sav, w_v, r), 2) for r in rep_horizons]
 
-# Minimum MD coincidence for NPV=0 at CapEx RM 68, repaint RM 45, 6-yr repaint, 8% WACC, R=0.92
-def min_md_coinc(e_val, p_val, capex, repaint, wash, rep_yr=6, wacc=0.08):
+
+def min_md_coinc(e_val, p_val, capex, repaint, wash, rep_yr=6, rate=0.08):
     years = np.arange(1, 11, dtype=float)
-    pv_factor = float(np.sum(1.0 / ((1.0 + wacc) ** years)))
-    pv_rep = sum(repaint / ((1.0 + wacc) ** yr) for yr in range(rep_yr, 10, rep_yr))
+    pv_factor = float(np.sum(1.0 / ((1.0 + rate) ** years)))
+    pv_rep = sum(repaint / ((1.0 + rate) ** yr) for yr in range(rep_yr, 10, rep_yr))
     req_sav = (capex + pv_rep) / pv_factor + wash
     e_sav = e_val * TNB_MV_GEN_E
     full_md_sav = (p_val / 1000.0) * TNB_MV_GEN_MD * 12.0
     return (req_sav - e_sav) / full_md_sav
+
 
 min_md_summary = {
     "Subang_7d_CaseA_R092": round(min_md_coinc(28.02, 10.26, 68.0, 45.0, 1.00) * 100.0, 1),
@@ -315,75 +435,91 @@ min_md_summary = {
     "Subang_5d_CaseB_R092": round(min_md_coinc(6.79, 3.05, 20.0, 15.0, 0.75) * 100.0, 1),
 }
 
-# Save compact JSON summary (without raw arrays)
+# Break-even Singapore local-cost multiplier (scaling CapEx, repaint, wash proportionally)
+sg_be_mult_a = round(
+    (sav_sg_a * float(np.sum(1.0 / (1.08 ** np.arange(1, 11)))))
+    / (68.0 + 45.0 / (1.08 ** 6) + 1.00 * float(np.sum(1.0 / (1.08 ** np.arange(1, 11))))),
+    3,
+)
+sg_be_mult_b = round(
+    (sav_sg_b * float(np.sum(1.0 / (1.08 ** np.arange(1, 11)))))
+    / (20.0 + 15.0 / (1.08 ** 6) + 0.75 * float(np.sum(1.0 / (1.08 ** np.arange(1, 11))))),
+    3,
+)
+
 out_json = {
     "parity_checks": parity_checks,
+    "robustness_checks": robustness_checks,
+    "sg_breakeven_cost_multiplier": {"CaseA": sg_be_mult_a, "CaseB": sg_be_mult_b},
     "mc_summary": {k: {mk: mv for mk, mv in v.items() if mk not in ("npvs", "spps")} for k, v in mc_results.items()},
     "sobol_summary": sobol_summary,
     "tornado_data": tornado_data,
     "capex_frontiers_yr4_to_10": capex_frontiers,
     "min_md_coincidence_pct": min_md_summary,
 }
-with open(os.path.join(RES_DIR, "paper2_summary.json"), "w") as f:
+with open(os.path.join(BASE_DIR, "results", "paper2_summary.json"), "w") as f:
     json.dump(out_json, f, indent=2)
 print(json.dumps(out_json, indent=2))
 
 # =====================================================================
 # FIGURE 1: Simple Payback vs 10-Year NPV Decision Trap
 # =====================================================================
-fig, ax = plt.subplots(figsize=(6.2, 3.6), dpi=300)
+fig, ax = plt.subplots(figsize=(6.3, 3.7), dpi=300)
 
 points = [
     ("KL 7d Bare, MV 100%", 3.5, 26.8, "#1B5E8A", "o"),
-    ("SG 7d Bare, Comm.", 3.5, 27.4, "#00897B", "s"),
+    ("SG 7d Bare (MY-Cost Parity)", 3.5, 27.4, "#00897B", "s"),
     ("KL 5d Bare, MV 100%", 3.9, 15.0, "#1B5E8A", "^"),
     ("JB 7d Bare, MV 100%", 3.9, 14.1, "#1B5E8A", "D"),
     ("KL 7d Aged W, MV 100%", 3.5, 4.0, "#0F766E", "o"),
-    ("SG 7d Aged W, Comm.", 3.2, 7.2, "#0F766E", "s"),
+    ("SG 7d Aged W (MY-Cost Parity)", 3.2, 7.2, "#0F766E", "s"),
     ("KL 7d Bare, LV Gen", 4.8, -7.8, "#C62828", "o"),
     ("KL 7d Bare, MV 50%", 4.9, -10.1, "#C62828", "s"),
     ("KL 7d Aged W, LV Gen", 4.7, -5.8, "#DC2626", "^"),
     ("KL 7d Aged W, MV 50%", 4.8, -6.8, "#DC2626", "D"),
+    ("SG 7d Bare (1.5x Local Cost)", 5.2, -24.2, "#7C3AED", "P"),
+    ("SG 7d Aged W (1.5x Local Cost)", 4.8, -10.0, "#7C3AED", "p"),
     ("JB 7d Bare, LV Gen", 5.5, -19.4, "#7F1D1D", "v"),
     ("KL 7d Fresh W, MV 100%", 9.5, -20.3, "#6B7280", "X"),
 ]
 
-# Shade false-positive payback trap quadrant (SPP <= 5 yr AND NPV < 0)
-ax.axvspan(2.0, 5.0, ymin=0.0, ymax=(0 - (-32)) / (41 - (-32)), color="#FEE2E2", alpha=0.55, zorder=0)
-ax.axvspan(2.0, 5.0, ymin=(0 - (-32)) / (41 - (-32)), ymax=1.0, color="#DCFCE7", alpha=0.45, zorder=0)
+ax.axvspan(2.0, 5.0, ymin=0.0, ymax=(0 - (-34)) / (42 - (-34)), color="#FEE2E2", alpha=0.55, zorder=0)
+ax.axvspan(2.0, 5.0, ymin=(0 - (-34)) / (42 - (-34)), ymax=1.0, color="#DCFCE7", alpha=0.45, zorder=0)
 ax.axhline(0, color="black", linewidth=0.9)
 ax.axvline(5.0, color="#374151", linewidth=0.9, linestyle="--")
 
 offsets = {
-    "KL 7d Bare, MV 100%": (0.45, -2.5),
-    "SG 7d Bare, Comm.": (0.45, 2.5),
-    "KL 5d Bare, MV 100%": (0.45, 2.8),
-    "JB 7d Bare, MV 100%": (0.45, -3.0),
-    "KL 7d Aged W, MV 100%": (-1.38, -2.8),
-    "SG 7d Aged W, Comm.": (-1.10, 3.0),
-    "KL 7d Bare, LV Gen": (-2.35, -3.8),
-    "KL 7d Bare, MV 50%": (0.30, -2.4),
-    "KL 7d Aged W, LV Gen": (-2.45, 1.4),
-    "KL 7d Aged W, MV 50%": (0.30, 1.5),
-    "JB 7d Bare, LV Gen": (0.25, -0.8),
-    "KL 7d Fresh W, MV 100%": (-2.45, 2.4),
+    "KL 7d Bare, MV 100%": (0.42, -3.5),
+    "SG 7d Bare (MY-Cost Parity)": (0.42, 3.2),
+    "KL 5d Bare, MV 100%": (0.45, 3.4),
+    "JB 7d Bare, MV 100%": (0.55, -2.5),
+    "KL 7d Aged W, MV 100%": (-1.38, -2.5),
+    "SG 7d Aged W (MY-Cost Parity)": (-1.05, 8.2),
+    "KL 7d Bare, LV Gen": (-2.42, -4.5),
+    "KL 7d Bare, MV 50%": (0.35, -3.5),
+    "KL 7d Aged W, LV Gen": (-2.55, 1.5),
+    "KL 7d Aged W, MV 50%": (0.35, 1.6),
+    "SG 7d Bare (1.5x Local Cost)": (0.38, -3.0),
+    "SG 7d Aged W (1.5x Local Cost)": (-2.68, -9.8),
+    "JB 7d Bare, LV Gen": (0.35, 1.8),
+    "KL 7d Fresh W, MV 100%": (-2.45, -4.8),
 }
 
 for lbl, spp, npv, col, mk in points:
     ax.scatter([spp], [npv], color=col, marker=mk, s=46, zorder=4, edgecolors="white", linewidths=0.5)
     dx, dy = offsets[lbl]
-    ax.annotate(lbl, xy=(spp, npv), xytext=(spp + dx, npv + dy), fontsize=7.0,
-                arrowprops=dict(arrowstyle="-", color="#6B7280", lw=0.45) if abs(dx) > 0.3 else None)
+    ax.annotate(lbl, xy=(spp, npv), xytext=(spp + dx, npv + dy), fontsize=6.7,
+                arrowprops=dict(arrowstyle="-", color="#6B7280", lw=0.45))
 
-ax.text(2.15, -28.5, "False-Positive Payback Trap\n(SPP ≤ 5 yr but 10-yr NPV < 0)", fontsize=7.8, fontweight="bold", color="#991B1B")
-ax.text(2.15, 33.8, "Viable Investment Zone\n(SPP ≤ 5 yr and 10-yr NPV > 0)", fontsize=7.8, fontweight="bold", color="#166534")
-ax.text(5.2, 2.5, "5-Year Payback Hurdle", fontsize=7.5, color="#374151")
+ax.text(2.12, -30.5, "False-Positive Payback Trap\n(SPP <= 5 yr but 10-yr NPV < 0)", fontsize=7.6, fontweight="bold", color="#991B1B")
+ax.text(2.12, 34.5, "Viable Investment Zone\n(SPP <= 5 yr and 10-yr NPV > 0)", fontsize=7.6, fontweight="bold", color="#166534")
+ax.text(5.15, 2.5, "5-Year Payback Hurdle", fontsize=7.4, color="#374151")
 
 ax.set_xlabel("Simple Payback Period (Years)")
-ax.set_ylabel("10-Year Lifecycle NPV at 8% WACC (RM m$^{-2}$)")
+ax.set_ylabel("10-Year Pre-Tax Real NPV at 8% Hurdle (RM m$^{-2}$)")
 ax.set_title("Simple Payback Period Versus 10-Year Lifecycle NPV (6-Year Repaint Horizon)")
 ax.set_xlim(2.0, 10.5)
-ax.set_ylim(-32, 41)
+ax.set_ylim(-34, 42)
 ax.grid(True)
 plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "ijomfa_fig1_payback_npv_trap.png"), dpi=300, bbox_inches="tight")
@@ -392,48 +528,50 @@ plt.close()
 # =====================================================================
 # FIGURE 2: 10,000-Run Monte Carlo NPV Distributions
 # =====================================================================
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.35), dpi=300)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.45), dpi=300)
 
-for key, lbl, col in [
-    ("Changi_A_SG", f"Singapore Comm. ({mc_results['Changi_A_SG']['prob_pos']}% > 0)", "#00897B"),
-    ("Subang_A_MV_Peak", f"KL TNB MV Peak ({mc_results['Subang_A_MV_Peak']['prob_pos']}% > 0)", "#1B5E8A"),
-    ("Subang_A_MV_Mixed", f"KL TNB MV Mixed ({mc_results['Subang_A_MV_Mixed']['prob_pos']}% > 0)", "#D97706"),
-    ("Subang_A_LV", f"KL TNB LV Gen. ({mc_results['Subang_A_LV']['prob_pos']}% > 0)", "#C62828"),
+for key, lbl, col, ls in [
+    ("Changi_A_SG", f"SG Parity Cost ({mc_results['Changi_A_SG']['prob_pos']}% > 0)", "#00897B", "-"),
+    ("Changi_A_SG_Local", f"SG Local Cost ({mc_results['Changi_A_SG_Local']['prob_pos']}% > 0)", "#7C3AED", "--"),
+    ("Subang_A_MV_Peak", f"KL TNB MV Peak ({mc_results['Subang_A_MV_Peak']['prob_pos']}% > 0)", "#1B5E8A", "-"),
+    ("Subang_A_MV_Mixed", f"KL TNB MV Mixed ({mc_results['Subang_A_MV_Mixed']['prob_pos']}% > 0)", "#D97706", "-"),
+    ("Subang_A_LV", f"KL TNB LV Gen. ({mc_results['Subang_A_LV']['prob_pos']}% > 0)", "#C62828", "-"),
 ]:
     vals = mc_results[key]["npvs"]
     hist, edges = np.histogram(vals, bins=45, density=True)
     centers = 0.5 * (edges[:-1] + edges[1:])
-    ax1.plot(centers, hist, color=col, linewidth=1.6, label=lbl)
-    ax1.fill_between(centers, hist, color=col, alpha=0.14)
+    ax1.plot(centers, hist, color=col, linewidth=1.55, linestyle=ls, label=lbl)
+    ax1.fill_between(centers, hist, color=col, alpha=0.11)
 
 ax1.axvline(0, color="black", linewidth=0.9, linestyle="--")
-ax1.set_xlabel("10-Year Lifecycle NPV (RM m$^{-2}$)")
+ax1.set_xlabel("10-Year Pre-Tax Real NPV (RM m$^{-2}$)")
 ax1.set_ylabel("Probability Density")
 ax1.set_title("(a) Case A Full Bare-Metal Retrofit")
-ax1.set_xlim(-65, 95)
-ax1.set_ylim(0, 0.062)
+ax1.set_xlim(-125, 75)
+ax1.set_ylim(0, 0.064)
 ax1.grid(True)
-ax1.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.9)
+ax1.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=6.4)
 
-for key, lbl, col in [
-    ("Changi_B_SG", f"Singapore Comm. ({mc_results['Changi_B_SG']['prob_pos']}% > 0)", "#00897B"),
-    ("Subang_B_MV_Peak", f"KL TNB MV Peak ({mc_results['Subang_B_MV_Peak']['prob_pos']}% > 0)", "#1B5E8A"),
-    ("Subang_B_LV", f"KL TNB LV Gen. ({mc_results['Subang_B_LV']['prob_pos']}% > 0)", "#C62828"),
+for key, lbl, col, ls in [
+    ("Changi_B_SG", f"SG Parity Cost ({mc_results['Changi_B_SG']['prob_pos']}% > 0)", "#00897B", "-"),
+    ("Changi_B_SG_Local", f"SG Local Cost ({mc_results['Changi_B_SG_Local']['prob_pos']}% > 0)", "#7C3AED", "--"),
+    ("Subang_B_MV_Peak", f"KL TNB MV Peak ({mc_results['Subang_B_MV_Peak']['prob_pos']}% > 0)", "#1B5E8A", "-"),
+    ("Subang_B_LV", f"KL TNB LV Gen. ({mc_results['Subang_B_LV']['prob_pos']}% > 0)", "#C62828", "-"),
 ]:
     vals = mc_results[key]["npvs"]
     hist, edges = np.histogram(vals, bins=45, density=True)
     centers = 0.5 * (edges[:-1] + edges[1:])
-    ax2.plot(centers, hist, color=col, linewidth=1.6, label=lbl)
-    ax2.fill_between(centers, hist, color=col, alpha=0.14)
+    ax2.plot(centers, hist, color=col, linewidth=1.55, linestyle=ls, label=lbl)
+    ax2.fill_between(centers, hist, color=col, alpha=0.12)
 
 ax2.axvline(0, color="black", linewidth=0.9, linestyle="--")
-ax2.set_xlabel("10-Year Lifecycle NPV (RM m$^{-2}$)")
+ax2.set_xlabel("10-Year Pre-Tax Real NPV (RM m$^{-2}$)")
 ax2.set_ylabel("Probability Density")
 ax2.set_title("(b) Case B Aged-White Upgrade")
-ax2.set_xlim(-22, 32)
-ax2.set_ylim(0, 0.112)
+ax2.set_xlim(-42, 26)
+ax2.set_ylim(0, 0.115)
 ax2.grid(True)
-ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.9)
+ax2.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=6.4)
 
 plt.tight_layout(pad=1.2, w_pad=2.0)
 plt.savefig(os.path.join(OUT_DIR, "ijomfa_fig2_monte_carlo.png"), dpi=300, bbox_inches="tight")
@@ -451,14 +589,13 @@ ax1.barh(y_pos + 0.17, [ST[i] for i in order], height=0.32, color="#00897B", lab
 for yi, i in enumerate(order):
     ax1.text(ST[i] + 0.015, yi + 0.17, f"{ST[i]:.2f}", va="center", fontsize=7.1)
 ax1.set_yticks(y_pos)
-ax1.set_yticklabels([param_names[i] for i in order], fontsize=7.6)
+ax1.set_yticklabels([param_names[i] for i in order], fontsize=7.5)
 ax1.set_xlabel("Sobol Variance Index (-)")
 ax1.set_title("(a) Sobol Decomposition (KL 7d TNB MV)")
 ax1.set_xlim(0, 0.72)
 ax1.grid(True, axis="x")
 ax1.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.1)
 
-# Tornado plot sorted by span
 t_sorted = sorted(tornado_data, key=lambda d: d["span"])
 yt = np.arange(len(t_sorted))
 for yi, d in enumerate(t_sorted):
@@ -473,8 +610,8 @@ for yi, d in enumerate(t_sorted):
 ax2.axvline(base_npv, color="black", linewidth=0.9)
 ax2.axvline(0, color="#6B7280", linewidth=0.8, linestyle="--")
 ax2.set_yticks(yt)
-ax2.set_yticklabels([d["label"] for d in t_sorted], fontsize=7.1)
-ax2.set_xlabel("10-Year Lifecycle NPV (RM m$^{-2}$)")
+ax2.set_yticklabels([d["label"] for d in t_sorted], fontsize=7.0)
+ax2.set_xlabel("10-Year Pre-Tax Real NPV (RM m$^{-2}$)")
 ax2.set_title(f"(b) Tornado Swing (Base +RM {base_npv:.1f})")
 ax2.set_xlim(-55, 68)
 ax2.grid(True, axis="x")
@@ -487,7 +624,7 @@ plt.close()
 # =====================================================================
 # FIGURE 4: Zero-NPV Managerial Break-Even Frontiers
 # =====================================================================
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.35), dpi=300)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.45), dpi=300)
 
 f_styles = [
     ("TNB MV 100% MD", "#1B5E8A", "-o"),
@@ -499,21 +636,21 @@ for lbl, col, fmt in f_styles:
     ax1.plot(rep_horizons, capex_frontiers[lbl], fmt, color=col, linewidth=1.6, markersize=4.5, label=lbl)
 
 ax1.axhline(68.0, color="black", linewidth=0.85, linestyle="-.")
-ax1.text(4.1, 69.8, "Base Turnkey Allowance (RM 68)", fontsize=7.2)
+ax1.text(5.35, 70.2, "Malaysia Base CapEx (RM 68)", fontsize=6.9)
+ax1.axhline(102.0, color="#7C3AED", linewidth=0.9, linestyle="--")
+ax1.text(4.08, 104.0, "SG 1.5x Local CapEx (RM 102 / SGD 31.4)", fontsize=6.7, color="#5B21B6")
 ax1.set_xlabel("Coating Repainting Interval (Years)")
 ax1.set_ylabel("Max Viable Turnkey CapEx (RM m$^{-2}$)")
-ax1.set_title("(a) Max CapEx Ceiling (8% WACC, 66.2% Repaint)")
+ax1.set_title("(a) CapEx Ceiling (8% Hurdle, 66.2% Repaint)")
 ax1.set_xticks(rep_horizons)
-ax1.set_ylim(35, 130)
+ax1.set_ylim(35, 136)
 ax1.grid(True)
-ax1.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.0)
+ax1.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=6.7)
 
-# Panel b: Contour map of 10-yr NPV over (R_solar, MD coincidence) for Subang 7-day Case A
 r_mesh = np.linspace(0.86, 0.96, 60)
 md_mesh = np.linspace(0.0, 1.0, 60)
 R_M, MD_M = np.meshgrid(r_mesh, md_mesh)
 NPV_M = np.zeros_like(R_M)
-# Extrapolate linear slope slightly to 0.86-0.96 cleanly from audited Subang 7-day curve
 slope_e = (28.76 - 26.53) / (0.94 - 0.88)
 slope_p = (10.5 - 9.7) / (0.94 - 0.88)
 for i in range(R_M.shape[0]):
@@ -521,7 +658,7 @@ for i in range(R_M.shape[0]):
         ev = 28.02 + slope_e * (R_M[i, j] - 0.92)
         pv = 10.26 + slope_p * (R_M[i, j] - 0.92)
         sav = annual_bill_savings(ev, pv, "TNB_MV", MD_M[i, j])
-        NPV_M[i, j], _ = dcf_10yr(sav, 68.0, 45.0, 1.00, 6, 0.08)
+        NPV_M[i, j], _ = dcf_horizon(sav, 68.0, 45.0, 1.00, 6, 0.08)
 
 cf = ax2.contourf(R_M, MD_M * 100.0, NPV_M, levels=np.linspace(-50, 35, 18), cmap="RdYlGn", alpha=0.85)
 cs = ax2.contour(R_M, MD_M * 100.0, NPV_M, levels=[0.0], colors="black", linewidths=1.8)
